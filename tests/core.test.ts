@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import chartsJson from "../src/data/charts.json";
+import history from "../src/data/constant-history.json";
 import fixA from "./fixtures/fixA.json";
 import fixB from "./fixtures/fixB.json";
 import { analyze, chartRating, createTargetEngine, indexCharts, theoreticalRating } from "../src/lib/core/rating";
@@ -7,7 +8,10 @@ import { analyzeCompletion } from "../src/lib/core/completion";
 import { excelRound, excelTrunc } from "../src/lib/core/excel";
 import type { Chart, ScoreMap } from "../src/lib/core/types";
 
-/** The fixtures are the 2.27.0 sheet; charts added after it (e.g. 2.99.0) are not in that sheet. */
+/**
+ * The fixtures are the 2.27.0 sheet: charts added after it (2.99.0, 3.0.0, …) are left out, and charts
+ * whose constant changed since take their value from the constant history's "before v3.0.0" column.
+ */
 const SHEET_VERSION = "2.27.0";
 const newer = (v: string, base: string) => {
   const a = v.split(".").map(Number);
@@ -15,7 +19,12 @@ const newer = (v: string, base: string) => {
   for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
   return false;
 };
-const index = indexCharts((chartsJson as Chart[]).filter((c) => !newer(c.version, SHEET_VERSION)));
+const v300 = history.eras.findIndex((e) => e.startsWith("v3.0.0前"));
+const before300 = new Map(history.rows.filter((r) => r.chartId).map((r) => [r.chartId as string, r.values[v300]]));
+const sheetCharts = (chartsJson as Chart[])
+  .filter((c) => !newer(c.version, SHEET_VERSION))
+  .map((c) => ({ ...c, constant: before300.get(c.id) ?? c.constant }));
+const index = indexCharts(sheetCharts);
 
 type Fixture = typeof fixA;
 

@@ -23,9 +23,13 @@ const WIKI = "https://wiki.rotaeno.cn";
 const UA = "OrbitRating/1.0 (+https://github.com/4rNe5/Orbit)";
 /** Sheet song ID → wiki song ID where they differ. */
 const ALIASES = { ture: "true" };
-const DIFF = { 0: "I", 1: "II", 2: "III", 3: "IV", 200: "IV-α" };
+/** ratingClass → difficulty. The wiki used 200 for IV-α before v3.0.0 and 4 since. */
+const DIFF = { 0: "I", 1: "II", 2: "III", 3: "IV", 4: "IV-α", 200: "IV-α" };
 const NOTE_KEY = { I: "I", II: "II", III: "III", IV: "IV", "IV-α": "IV_Alpha" };
-const LANGS = ["ko", "en", "ja", "zh-Hant", "zh-Hans", "zh-CN"];
+/** Title languages, in preference order. Since v3.0.0 "china" holds the mainland Chinese title. */
+const LANGS = ["en", "ko", "ja", "china", "zh-Hant", "zh-Hans", "zh-CN", "zh-TW"];
+/** Wiki strings sometimes carry trailing spaces or zero-width spaces. */
+const clean = (v) => (typeof v === "string" ? v.replace(/\u200b/g, "").trim() : v);
 
 const args = process.argv.slice(2);
 const refreshJackets = args.includes("--refresh-jackets");
@@ -90,11 +94,13 @@ for (const id of songIds) {
     missingInfo.push(id);
     continue;
   }
-  const tl = s.title_localized;
+  // before v3.0.0: title_localized {default, ko, ...}; since: title + subtitle_localized {ko, ...}
+  const title = clean(s.title_localized?.default ?? s.title);
+  const tl = s.title_localized ?? s.subtitle_localized ?? {};
   const alt = [];
   for (const l of LANGS) {
-    const v = (tl[l] ?? "").trim();
-    if (v && v !== tl.default && !alt.some((a) => a[1] === v)) alt.push([l, v]);
+    const v = clean(tl[l] ?? "");
+    if (v && v !== title && !alt.some((a) => a[1] === v)) alt.push([l === "china" ? "zh-CN" : l, v]);
   }
   const ns = notes.get(s.id) ?? {};
   const c = {};
@@ -102,11 +108,11 @@ for (const id of songIds) {
     const name = DIFF[d.ratingClass];
     if (!name) continue;
     const st = ns[NOTE_KEY[name]];
-    c[name] = { cd: d.chartDesigner, ...(st ? { n: [st.total, st.tap, st.flick, st.slide, st.catch, st.rotate] } : {}) };
+    c[name] = { cd: clean(d.chartDesigner), ...(st ? { n: [st.total, st.tap, st.flick, st.slide, st.catch, st.rotate] } : {}) };
   }
-  const e = { w: tl.default, a: s.artist, d: s.duration, v: s.release_version, jd: s.difficulties[0]?.jacketDesigner ?? "", c };
+  const e = { w: title, a: clean(s.artist), d: s.duration, v: s.release_version, jd: clean(s.difficulties[0]?.jacketDesigner ?? ""), c };
   if (alt.length) e.t = alt;
-  const src = s.source_localized?.default;
+  const src = clean(s.source_localized?.default);
   if (src) e.s = src;
   info[id] = e;
 }
@@ -146,14 +152,17 @@ writeFileSync(join(ROOT, "src/data/jackets.json"), JSON.stringify([...have].filt
 // ── packs without a Korean name in src/lib/packs.ts ──────────────────────
 const packsTs = readFileSync(join(ROOT, "src/lib/packs.ts"), "utf8");
 const known = new Set([...packsTs.matchAll(/\["([^"]+)", "/g)].map((m) => m[1]));
-const wikiPacks = new Map(songlist.packs.map((p) => [p.id, p]));
+// the pack list moved out of the song list in v3.0.0
+const packList = songlist.packs ?? (await raw("Template:Packlist.json")).packs;
+const wikiPacks = new Map(packList.map((p) => [p.id, p]));
 const unknownPacks = new Map();
 for (const c of charts) {
   for (const p of [c.pack, c.songPack]) {
     if (known.has(p) || unknownPacks.has(p)) continue;
     const ws = wikiSongs.get(wikiId(c.songId));
     const wp = ws && wikiPacks.get(ws.pack_id);
-    unknownPacks.set(p, wp ? `${wp.name.ko ?? wp.name.en ?? "?"} (${wp.category})` : "?");
+    const name = wp?.name ?? wp?.title_localized;
+    unknownPacks.set(p, wp ? `${name?.ko ?? name?.en ?? "?"} (${wp.category})` : "?");
   }
 }
 

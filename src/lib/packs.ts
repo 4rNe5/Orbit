@@ -14,6 +14,7 @@ export const PACK_CATEGORIES: { name: string; packs: [cn: string, ko: string][] 
       ["第一章-旅程的开始", "제1장 - 여정의 시작"],
       ["第二章-灾难与希望", "제2장 - 재난과 희망"],
       ["第三章-泾渭分明之地", "제3장 - 반으로 갈라진 땅"],
+      ["第四章-枯萎的花", "제4장 - 시든 꽃"],
     ],
   },
   {
@@ -89,7 +90,13 @@ export const PACK_CATEGORIES: { name: string; packs: [cn: string, ko: string][] 
       ["机械都市", "메카니컬 시티"],
     ],
   },
-  { name: "성간 항해", packs: [["ROCK (Y)OUR WORLD", "Rock (Y)our World"]] },
+  {
+    name: "성간 항해",
+    packs: [
+      ["ROCK (Y)OUR WORLD", "Rock (Y)our World"],
+      ["涟漪回音", "물빛의 울림"],
+    ],
+  },
   { name: "싱글", packs: [["星际之声", "우주의 목소리"]] },
   { name: "기타", packs: [["星觅典藏", "별탐구 컬렉션"]] },
 ];
