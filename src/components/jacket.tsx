@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Chart, Difficulty } from "@/lib/core/types";
 import { diffClass } from "@/lib/format";
 import jacketIds from "@/data/jackets.json";
+import { jacketFile } from "@/lib/jackets";
 import { cx } from "./ui";
 
 const HAS = new Set(jacketIds as string[]);
@@ -42,6 +43,8 @@ export function Jacket({
 }) {
   const [failed, setFailed] = useState(false);
   const show = HAS.has(songId) && !failed;
+  // some charts have their own art; without a difficulty this is the song's jacket
+  const file = jacketFile(songId, difficulty);
   const dc = difficulty ? diffClass(difficulty) : "";
   return (
     <div
@@ -51,7 +54,7 @@ export function Jacket({
       {show ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={thumb ? `/jackets/sm/${songId}.webp` : `/jackets/${songId}.webp`}
+          src={thumb ? `/jackets/sm/${file}.webp` : `/jackets/${file}.webp`}
           alt=""
           loading={eager ? "eager" : "lazy"}
           decoding="async"

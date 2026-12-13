@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
+import { jacketFile } from "@/lib/jackets";
 import { tierOf } from "@/lib/tiers";
 import { SITE_URL, type PublicSummary } from "./public-summary";
 
@@ -56,9 +57,9 @@ function Glyph({ size }: { size: number }) {
 const asset = (p: string) => `${SITE_URL}${p}`;
 
 /** Satori can't decode WebP: fetch the jacket and hand it over as a PNG data URL. */
-async function jacketPng(songId: string): Promise<string | null> {
+async function jacketPng(songId: string, difficulty?: string): Promise<string | null> {
   try {
-    const res = await fetch(asset(`/jackets/${songId}.webp`));
+    const res = await fetch(asset(`/jackets/${jacketFile(songId, difficulty)}.webp`));
     if (!res.ok) return null;
     const png = await sharp(Buffer.from(await res.arrayBuffer())).resize(192, 192).png().toBuffer();
     return `data:image/png;base64,${png.toString("base64")}`;
@@ -70,7 +71,7 @@ async function jacketPng(songId: string): Promise<string | null> {
 export async function profileCard(s: PublicSummary | null, handle: string) {
   if (!s) return siteCard(`@${handle}`);
   const t = tierOf(s.rating);
-  const jackets = await Promise.all(s.top.map((x) => jacketPng(x.songId)));
+  const jackets = await Promise.all(s.top.map((x) => jacketPng(x.songId, x.difficulty)));
   const text = `Orbit Rating ${s.name} @${s.handle} ${s.rating.toFixed(3)} charts B40 AP+ 0123456789.,·${s.top.map((x) => x.title + x.difficulty).join("")}`;
   return new ImageResponse(
     (

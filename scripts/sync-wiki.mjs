@@ -8,6 +8,7 @@
  *   src/data/songinfo.json   artist, duration, version, designers, note counts (per song in charts.json)
  *   src/data/jackets.json    song IDs that have art
  *   public/jackets/<id>.webp 256px, public/jackets/sm/<id>.webp 128px (only missing ones unless --refresh-jackets)
+ *   src/data/jacket-variants.json  { songId: [difficulties with their own art] } → public/jackets/<id>--<i|ii|iii|iv|iva>.webp
  *
  * Chart constants are NOT touched: the rating sheet stays the source of truth for them.
  * Behind a proxy (local sandbox) run with NODE_USE_ENV_PROXY=1. Where the wiki is unreachable
@@ -148,6 +149,33 @@ for (const id of have) {
   if (!existsSync(sm)) await sharp(join(ROOT, `public/jackets/${id}.webp`)).resize(128, 128).webp({ quality: 80 }).toFile(sm);
 }
 writeFileSync(join(ROOT, "src/data/jackets.json"), JSON.stringify([...have].filter((id) => songIds.includes(id)).sort()));
+
+// ── per-difficulty jackets ───────────────────────────────────────────────
+// Songs flagged jacketOverride have extra files on the wiki: Songs_<id>_<i|ii|iii|iv|iva>.png.
+// A difficulty with such a file shows it; every other difficulty keeps Songs_<id>.png.
+const VARIANT = { I: "i", II: "ii", III: "iii", IV: "iv", "IV-α": "iva" };
+const variants = {};
+const newVariants = [];
+const overridden = songIds.filter((id) => have.has(id) && wikiSongs.get(wikiId(id))?.difficulties.some((d) => d.jacketOverride));
+for (const id of overridden) {
+  const names = Object.entries(VARIANT).map(([d, sfx]) => [d, sfx, `Songs_${wikiId(id)}_${sfx}.png`]);
+  const d = await api({ action: "query", prop: "imageinfo", iiprop: "url", iiurlwidth: "384", titles: names.map((n) => `File:${n[2]}`).join("|") });
+  const byTitle = new Map(Object.values(d.query.pages).map((p) => [p.title.replace(/^File:/, "").replace(/ /g, "_"), p.imageinfo?.[0]]));
+  for (const [diff, sfx, name] of names) {
+    const ii = byTitle.get(name);
+    if (!ii) continue;
+    const file = `public/jackets/${id}--${sfx}.webp`;
+    if (refreshJackets || !existsSync(join(ROOT, file))) {
+      const img = sharp(await get(ii.thumburl ?? ii.url, "buffer")).flatten({ background: "#000" });
+      await img.clone().resize(256, 256).webp({ quality: 85 }).toFile(join(ROOT, file));
+      await img.clone().resize(128, 128).webp({ quality: 80 }).toFile(join(ROOT, `public/jackets/sm/${id}--${sfx}.webp`));
+      newVariants.push(`${id} ${diff}`);
+    }
+    (variants[id] ??= []).push(diff);
+  }
+}
+writeFileSync(join(ROOT, "src/data/jacket-variants.json"), JSON.stringify(variants));
+if (newVariants.length) console.log(`per-difficulty jackets: ${newVariants.join(", ")}`);
 
 // ── packs without a Korean name in src/lib/packs.ts ──────────────────────
 const packsTs = readFileSync(join(ROOT, "src/lib/packs.ts"), "utf8");

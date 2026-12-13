@@ -10,6 +10,7 @@ import { defineDict, useLocale, useT } from "@/lib/i18n";
 import { packCategory, packName } from "@/lib/packs";
 import { useApp, type ScoreEvent } from "./app-provider";
 import { Jacket } from "./jacket";
+import { jacketVariants } from "@/lib/jackets";
 import { cx, LampBadge } from "./ui";
 
 const T = defineDict({
@@ -309,6 +310,7 @@ export function SongDetail({
   const main: Chart | undefined = list.find((c) => c.difficulty === "IV") ?? list[list.length - 1];
   if (!main) return null;
   const title = main.songTitle || main.title;
+  const ownArt = jacketVariants(songId);
   const pack = main.songPack || main.pack;
   const category = packCategory(pack, locale);
   const wikiUrl = info ? `https://wiki.rotaeno.cn/${encodeURIComponent(info.w.replace(/ /g, "_"))}` : null;
@@ -386,6 +388,9 @@ export function SongDetail({
                     <span className="num text-[13px] font-bold leading-none">{c.difficulty}</span>
                     <span className="num text-[20px] font-bold leading-none">{c.constant.toFixed(1)}</span>
                   </div>
+                  {ownArt.includes(c.difficulty) && (
+                    <Jacket songId={songId} title={title} difficulty={c.difficulty} rounded="rounded-none" className="w-[60px] self-stretch" thumb />
+                  )}
                   <div className="min-w-0 flex-1 px-3 py-2.5">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] text-mist">
                       <span>
