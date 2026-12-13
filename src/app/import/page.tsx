@@ -31,6 +31,7 @@ const T = defineDict({
     sheetRead: "분석표 {version}에서 {n}개 점수를 읽었습니다",
     sheetUnmatched: "곡을 찾지 못한 {n}개는 건너뜁니다",
     taptapTitle: "TapTap 클라우드 세이브에서 가져오기",
+    taptapBanWarning: "3회 이상 시도 시 1~2일간 밴을 당할 수 있습니다.",
     taptapLoginLead: "로그인하면 게임의 클라우드 세이브에서 모든 점수를 한 번에 가져올 수 있습니다.",
     login: "로그인하기",
     qrMaking: "QR 코드를 만드는 중",
@@ -82,6 +83,7 @@ const T = defineDict({
     sheetRead: "分析表 {version} から{n}件のスコアを読み込みました",
     sheetUnmatched: "楽曲が見つからなかった{n}件はスキップします",
     taptapTitle: "TapTap クラウドセーブからインポート",
+    taptapBanWarning: "3回以上試すと、1〜2日間 BAN されることがあります。",
     taptapLoginLead: "ログインすると、ゲームのクラウドセーブからすべてのスコアを一度にインポートできます。",
     login: "ログイン",
     qrMaking: "QR コードを作成中",
@@ -134,6 +136,7 @@ const T = defineDict({
     sheetRead: "已从分析表 {version} 读取 {n} 个分数",
     sheetUnmatched: "跳过 {n} 个找不到曲目的条目",
     taptapTitle: "从 TapTap 云存档导入",
+    taptapBanWarning: "尝试 3 次以上可能会被封号 1～2 天。",
     taptapLoginLead: "登录后即可从游戏云存档一次性导入全部分数。",
     login: "登录",
     qrMaking: "正在生成二维码",
@@ -309,6 +312,10 @@ function TapTapImport() {
       <Panel className="p-5 sm:p-6">
         <h2 className="text-[17px] font-semibold">{t("taptapTitle")}</h2>
         <p className="mt-1 text-[14px] text-mist">{t("taptapLoginLead")}</p>
+        <p role="note" className="mt-2 flex items-start gap-1.5 text-[13px] font-semibold text-danger">
+          <span aria-hidden>⚠</span>
+          {t("taptapBanWarning")}
+        </p>
         <ButtonLink href="/login" className="mt-4">
           {t("login")}
         </ButtonLink>
@@ -377,6 +384,10 @@ function TapTapImport() {
     <Panel className="p-5 sm:p-6">
       <h2 className="text-[17px] font-semibold">{t("taptapTitle")}</h2>
       <p className="mt-1 text-[14px] leading-relaxed text-mist">{t("taptapLead")}</p>
+      <p role="note" className="mt-2 flex items-start gap-1.5 text-[13px] font-semibold text-danger">
+        <span aria-hidden>⚠</span>
+        {t("taptapBanWarning")}
+      </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Segmented
           label={t("region")}
