@@ -26,6 +26,7 @@ Rotaeno 레이팅 분석 웹 서비스입니다. B40, 대상곡, 완성도를 �
 | 곡 `/song/<id>` | 곡별 정적 페이지 (공유·검색용) |
 | 기록 `/history` | 레이팅 변화 그래프 |
 | 도구 `/tools` | 랜덤 곡, 랜덤 챌린지, 정수 연대기 |
+| 영상 안정화 `/tools/stabilizer` | 스트리밍 모드(V2) 녹화 영상을 회전 없는 영상으로 변환. 브라우저 안에서만 처리(WebCodecs + [mediabunny](https://mediabunny.dev)), 6초 단위로 OPFS에 저장해 탭이 닫혀도 이어서 변환 |
 | 랭킹 `/ranking`, `/u/<handle>` | 공개 프로필 랭킹과 공개 프로필 |
 | 가져오기 `/import` | TapTap 클라우드 세이브(QR 로그인), 분석표 xlsx, JSON/CSV |
 | 설정·관리 `/settings`, `/admin` | 프로필·테마, 새 버전 분석표 업로드(관리자) |

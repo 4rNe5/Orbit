@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { normalize } from "@/components/chart-filter";
@@ -38,6 +39,8 @@ const T = defineDict({
     tabRandom: "랜덤 곡",
     tabChallenge: "랜덤 챌린지",
     tabHistory: "정수 연대기",
+    stabilizer: "영상 안정화",
+    stabilizerLead: "스트리밍 모드로 녹화한 플레이 영상을 회전 없이 고정된 화면으로 바꿉니다.",
   },
   ja: {
     packLine: "{pack}・{status}",
@@ -66,6 +69,8 @@ const T = defineDict({
     tabRandom: "ランダム選曲",
     tabChallenge: "ランダムチャレンジ",
     tabHistory: "定数の変遷",
+    stabilizer: "動画スタビライザー",
+    stabilizerLead: "配信モードで録画したプレイ動画を、回転しない固定画面に変換します。",
   },
   zh: {
     packLine: "{pack}，{status}",
@@ -94,6 +99,8 @@ const T = defineDict({
     tabRandom: "随机选曲",
     tabChallenge: "随机挑战",
     tabHistory: "定数变化史",
+    stabilizer: "视频稳定",
+    stabilizerLead: "把直播模式录制的游玩视频转换成不旋转的固定画面。",
   },
 });
 
@@ -346,6 +353,13 @@ export default function ToolsPage() {
       {tab === "random" && <RandomTool />}
       {tab === "challenge" && <ChallengeTool />}
       {tab === "history" && <HistoryTool />}
+      <Link href="/tools/stabilizer" className="mt-4 flex items-center justify-between gap-4 rounded-[var(--radius-panel)] border border-line bg-paper px-5 py-4 transition hover:border-line-strong">
+        <span className="min-w-0">
+          <span className="block text-[15px] font-semibold">{t("stabilizer")}</span>
+          <span className="mt-0.5 block text-[13px] text-mist">{t("stabilizerLead")}</span>
+        </span>
+        <span aria-hidden className="text-mist">→</span>
+      </Link>
     </div>
   );
 }
