@@ -2292,7 +2292,7 @@
 "updateOrder": 1380,
 "deleted": false,
 "songTitle": "悔_",
-"songPack": "天空、飞船，与我所珍视的——"
+"songPack": "新时代"
 },
 {
 "id": "add-venturers:IV",
@@ -8706,13 +8706,13 @@
 "difficulty": "III",
 "constant": 11.7,
 "level": "11+",
-"pack": "天空、飞船，与我所珍视的——",
+"pack": "新时代",
 "version": "2.16.0",
 "defaultOrder": 635,
 "updateOrder": 1385,
 "deleted": false,
 "songTitle": "悔_",
-"songPack": "天空、飞船，与我所珍视的——"
+"songPack": "新时代"
 },
 {
 "id": "add-venturers:III",
@@ -15126,13 +15126,13 @@
 "difficulty": "II",
 "constant": 6.0,
 "level": "6",
-"pack": "天空、飞船，与我所珍视的——",
+"pack": "新时代",
 "version": "2.16.0",
 "defaultOrder": 1091,
 "updateOrder": 1397,
 "deleted": false,
 "songTitle": "悔_",
-"songPack": "天空、飞船，与我所珍视的——"
+"songPack": "新时代"
 },
 {
 "id": "add-venturers:II",
@@ -21546,13 +21546,13 @@
 "difficulty": "I",
 "constant": 3.0,
 "level": "3",
-"pack": "天空、飞船，与我所珍视的——",
+"pack": "新时代",
 "version": "2.16.0",
 "defaultOrder": 1547,
 "updateOrder": 1401,
 "deleted": false,
 "songTitle": "悔_",
-"songPack": "天空、飞船，与我所珍视的——"
+"songPack": "新时代"
 },
 {
 "id": "add-venturers:I",
