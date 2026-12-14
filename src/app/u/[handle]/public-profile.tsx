@@ -6,13 +6,14 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { BestTile } from "@/components/best-tile";
-import { Empty, Loading, Stat } from "@/components/ui";
+import { Empty, Loading, Segmented, Stat } from "@/components/ui";
 import { analyzeCompletion } from "@/lib/core/completion";
 import { analyze } from "@/lib/core/rating";
 import type { Lamp, ScoreMap } from "@/lib/core/types";
 import { fmtPercent } from "@/lib/format";
 import { selectAll, supabase } from "@/lib/supabase";
 import { defineDict, useT } from "@/lib/i18n";
+import { CompareView } from "./compare-view";
 
 const T = defineDict({
   ko: {
@@ -22,6 +23,9 @@ const T = defineDict({
     played: "입력한 채보",
     apCount: "{n}개",
     completion: "완성도",
+    view: "보기",
+    viewBest: "B40",
+    viewCompare: "나와 비교",
   },
   ja: {
     notFoundTitle: "プロフィールが見つかりません",
@@ -30,6 +34,9 @@ const T = defineDict({
     played: "入力した譜面",
     apCount: "{n}曲",
     completion: "完成度",
+    view: "表示",
+    viewBest: "B40",
+    viewCompare: "自分と比較",
   },
   zh: {
     notFoundTitle: "找不到该主页",
@@ -38,6 +45,9 @@ const T = defineDict({
     played: "已填写谱面",
     apCount: "{n} 首",
     completion: "完成度",
+    view: "显示",
+    viewBest: "B40",
+    viewCompare: "与我比较",
   },
 });
 
@@ -51,9 +61,10 @@ interface PublicProfile {
 
 export function PublicProfile() {
   const { handle } = useParams<{ handle: string }>();
-  const { index, ready } = useApp();
+  const { index, ready, scores: mine, session } = useApp();
   const [profile, setProfile] = useState<PublicProfile | null | undefined>(undefined);
   const [scores, setScores] = useState<ScoreMap | null>(null);
+  const [view, setView] = useState<"best" | "compare">("best");
   const t = useT(T);
 
   useEffect(() => {
@@ -79,7 +90,10 @@ export function PublicProfile() {
 
   if (profile === null)
     return <Empty title={t("notFoundTitle")}>{t("notFoundBody")}</Empty>;
-  if (!ready || !profile || !analysis || !completion) return <Loading />;
+  if (!ready || !profile || !analysis || !completion || !index || !scores) return <Loading />;
+  // comparing needs scores on both sides, and someone other than me
+  const canCompare = analysis.played > 0 && Object.keys(mine).length > 0 && session?.user.id !== profile.user_id;
+  const name = profile.display_name || profile.handle;
 
   return (
     <div>
@@ -109,11 +123,30 @@ export function PublicProfile() {
           </div>
         </div>
       </section>
-      <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-8">
-        {analysis.best.map((r) => (
-          <BestTile key={r.chart.id} r={r} />
-        ))}
-      </div>
+      {canCompare && (
+        <div className="mt-5">
+          <Segmented
+            label={t("view")}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "best", label: t("viewBest") },
+              { value: "compare", label: t("viewCompare") },
+            ]}
+          />
+        </div>
+      )}
+      {canCompare && view === "compare" ? (
+        <div className="mt-4">
+          <CompareView index={index} mine={mine} theirs={scores} name={name} />
+        </div>
+      ) : (
+        <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-8">
+          {analysis.best.map((r) => (
+            <BestTile key={r.chart.id} r={r} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ImpactTool } from "./impact-tool";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { normalize } from "@/components/chart-filter";
@@ -39,6 +40,7 @@ const T = defineDict({
     tabRandom: "랜덤 곡",
     tabChallenge: "랜덤 챌린지",
     tabHistory: "정수 연대기",
+    tabImpact: "업데이트 영향",
     stabilizer: "영상 안정화",
     stabilizerLead: "스트리밍 모드로 녹화한 플레이 영상을 회전 없이 고정된 화면으로 바꿉니다.",
   },
@@ -69,6 +71,7 @@ const T = defineDict({
     tabRandom: "ランダム選曲",
     tabChallenge: "ランダムチャレンジ",
     tabHistory: "定数の変遷",
+    tabImpact: "アプデの影響",
     stabilizer: "動画スタビライザー",
     stabilizerLead: "配信モードで録画したプレイ動画を、回転しない固定画面に変換します。",
   },
@@ -99,12 +102,13 @@ const T = defineDict({
     tabRandom: "随机选曲",
     tabChallenge: "随机挑战",
     tabHistory: "定数变化史",
+    tabImpact: "更新影响",
     stabilizer: "视频稳定",
     stabilizerLead: "把直播模式录制的游玩视频转换成不旋转的固定画面。",
   },
 });
 
-type Tab = "random" | "challenge" | "history";
+type Tab = "random" | "challenge" | "history" | "impact";
 
 function sample<T>(arr: T[], n: number): T[] {
   const a = [...arr];
@@ -346,6 +350,7 @@ export default function ToolsPage() {
               { value: "random", label: t("tabRandom") },
               { value: "challenge", label: t("tabChallenge") },
               { value: "history", label: t("tabHistory") },
+              { value: "impact", label: t("tabImpact") },
             ]}
           />
         }
@@ -353,6 +358,7 @@ export default function ToolsPage() {
       {tab === "random" && <RandomTool />}
       {tab === "challenge" && <ChallengeTool />}
       {tab === "history" && <HistoryTool />}
+      {tab === "impact" && <ImpactTool />}
       <Link href="/tools/stabilizer" className="mt-4 flex items-center justify-between gap-4 rounded-[var(--radius-panel)] border border-line bg-paper px-5 py-4 transition hover:border-line-strong">
         <span className="min-w-0">
           <span className="block text-[15px] font-semibold">{t("stabilizer")}</span>
