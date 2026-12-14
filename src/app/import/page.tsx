@@ -1,9 +1,11 @@
 "use client";
 
 import QRCode from "qrcode";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { Button, ButtonLink, Loading, PageHeader, Panel, Segmented } from "@/components/ui";
+import { relTime } from "@/lib/format";
+import { verifiedStatus } from "@/lib/verified";
 import type { Lamp, ScoreMap } from "@/lib/core/types";
 import { defineDict, useT } from "@/lib/i18n";
 import { exportCsv, readScoreSheet, type SheetTable } from "@/lib/sheet";
@@ -38,7 +40,20 @@ const T = defineDict({
     qrScan: "TapTap 앱으로 QR 코드를 스캔하고 로그인을 허용해 주세요.",
     qrExpired: "QR 코드가 만료되었습니다. 다시 시도해 주세요.",
     taptapLead:
-      "게임에 연결된 TapTap 계정으로 로그인하면 클라우드 세이브의 점수를 읽어 옵니다. 로그인 토큰은 점수를 읽는 동안에만 쓰고 저장하지 않으며, 세이브는 읽기만 합니다.",
+      "게임에 연결된 TapTap 계정으로 로그인하면 클라우드 세이브의 점수를 읽어 옵니다. 로그인 토큰은 점수를 읽는 동안에만 쓰고 저장하지 않으며, 세이브는 읽기만 합니다. 읽은 점수는 랭킹의 \"인증\" 표시에 쓰이도록 인증 기록으로 서버에 남고, 게임 계정은 식별값의 해시만 보관합니다.",
+    verifyTitle: "인증 기록",
+    verifyNone: "아직 인증된 점수가 없습니다. 로그인한 상태에서 클라우드 세이브를 불러오면, 그때 읽은 점수가 인증 기록으로 남습니다.",
+    verifyLine: "인증 레이팅 {r} · 채보 {n}개 · 마지막 확인 {date}",
+    verifyFull: "지금 레이팅 전체가 인증된 상태입니다.",
+    verifyGap: "B40 중 {n}개는 클라우드 세이브에서 읽은 점수보다 높아서 인증되지 않았습니다: {list}",
+    verifyMore: " 외 {n}개",
+    verifyReset: "인증 기록 지우기",
+    verifyResetConfirm: "인증 기록과 게임 계정 연결을 지웁니다. 입력한 점수는 그대로 남습니다. 계속할까요?",
+    verifyResetDone: "인증 기록을 지웠습니다.",
+    vRecorded: "인증 기록 {n}개를 갱신했습니다.",
+    vOther: "이 Orbit 계정에는 다른 게임 계정이 이미 연결되어 있어서 인증 기록은 남기지 않았습니다. 점수는 그대로 가져올 수 있습니다.",
+    vTaken: "이 게임 계정은 다른 Orbit 계정의 인증에 쓰이고 있어서 인증 기록은 남기지 않았습니다. 점수는 그대로 가져올 수 있습니다.",
+    vFailed: "인증 기록을 남기지 못했습니다 ({reason}). 점수는 그대로 가져올 수 있습니다.",
     region: "서버",
     regionGlobal: "글로벌",
     regionCn: "중국",
@@ -90,7 +105,20 @@ const T = defineDict({
     qrScan: "TapTap アプリで QR コードをスキャンし、ログインを許可してください。",
     qrExpired: "QR コードの有効期限が切れました。もう一度お試しください。",
     taptapLead:
-      "ゲームに連携している TapTap アカウントでログインすると、クラウドセーブのスコアを読み込みます。ログイントークンはスコアの読み込み中にのみ使用して保存せず、セーブデータは読み取るだけです。",
+      "ゲームに連携している TapTap アカウントでログインすると、クラウドセーブのスコアを読み込みます。ログイントークンはスコアの読み込み中にのみ使用して保存せず、セーブデータは読み取るだけです。読み取ったスコアはランキングの「認証」表示に使うため認証記録としてサーバーに残り、ゲームアカウントは識別値のハッシュだけを保管します。",
+    verifyTitle: "認証記録",
+    verifyNone: "認証済みのスコアはまだありません。ログインした状態でクラウドセーブを読み込むと、そのとき読み取ったスコアが認証記録として残ります。",
+    verifyLine: "認証レート {r} · {n}譜面 · 最終確認 {date}",
+    verifyFull: "現在のレートはすべて認証済みです。",
+    verifyGap: "B40 のうち {n}件は、クラウドセーブから読み取ったスコアより高いため認証されていません: {list}",
+    verifyMore: " ほか{n}件",
+    verifyReset: "認証記録を消す",
+    verifyResetConfirm: "認証記録とゲームアカウントの連携を消します。入力したスコアはそのまま残ります。続けますか？",
+    verifyResetDone: "認証記録を消しました。",
+    vRecorded: "認証記録 {n}件を更新しました。",
+    vOther: "この Orbit アカウントには別のゲームアカウントがすでに連携されているため、認証記録は残しませんでした。スコアはそのままインポートできます。",
+    vTaken: "このゲームアカウントは別の Orbit アカウントの認証に使われているため、認証記録は残しませんでした。スコアはそのままインポートできます。",
+    vFailed: "認証記録を残せませんでした ({reason})。スコアはそのままインポートできます。",
     region: "サーバー",
     regionGlobal: "グローバル",
     regionCn: "中国",
@@ -142,7 +170,20 @@ const T = defineDict({
     qrMaking: "正在生成二维码",
     qrScan: "请用 TapTap App 扫描二维码并允许登录。",
     qrExpired: "二维码已过期，请重试。",
-    taptapLead: "用与游戏绑定的 TapTap 账号登录后，即可读取云存档中的分数。登录令牌仅在读取分数时使用，不会保存；存档只读不写。",
+    taptapLead: "用与游戏绑定的 TapTap 账号登录后，即可读取云存档中的分数。登录令牌仅在读取分数时使用，不会保存；存档只读不写。读取到的分数会作为认证记录保存在服务器上，用于排行榜的“已认证”标记；游戏账号只保存标识的哈希值。",
+    verifyTitle: "认证记录",
+    verifyNone: "还没有已认证的分数。登录后读取云存档时，读到的分数会保存为认证记录。",
+    verifyLine: "认证 Rating {r} · {n} 个谱面 · 最后确认 {date}",
+    verifyFull: "当前 Rating 已全部认证。",
+    verifyGap: "B40 中有 {n} 个谱面的分数高于从云存档读取的分数，未被认证: {list}",
+    verifyMore: " 等另外 {n} 个",
+    verifyReset: "删除认证记录",
+    verifyResetConfirm: "将删除认证记录和游戏账号的绑定。已录入的分数会保留。要继续吗？",
+    verifyResetDone: "已删除认证记录。",
+    vRecorded: "已更新 {n} 条认证记录。",
+    vOther: "此 Orbit 账号已绑定其他游戏账号，因此没有保存认证记录。分数仍可照常导入。",
+    vTaken: "此游戏账号已用于其他 Orbit 账号的认证，因此没有保存认证记录。分数仍可照常导入。",
+    vFailed: "未能保存认证记录 ({reason})。分数仍可照常导入。",
     region: "服务器",
     regionGlobal: "国际服",
     regionCn: "国服",
@@ -297,9 +338,10 @@ function SheetImport() {
 }
 
 function TapTapImport() {
-  const { session, charts, applyScores, toast } = useApp();
+  const { session, charts, applyScores, toast, refreshVerified } = useApp();
   const t = useT(T);
   const [region, setRegion] = useState<"global" | "cn">("global");
+  const [outcome, setOutcome] = useState<{ text: string; ok: boolean } | null>(null);
   const [qr, setQr] = useState<{ svg: string; url: string } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [result, setResult] = useState<{ scores: ScoreMap; name: string; skipped: number } | null>(null);
@@ -340,6 +382,7 @@ function TapTapImport() {
     const my = ++attempt.current;
     const live = () => attempt.current === my;
     setResult(null);
+    setOutcome(null);
     setStatus(t("qrMaking"));
     try {
       const s = await call({ action: "start", region });
@@ -366,6 +409,13 @@ function TapTapImport() {
           setQr(null);
           setStatus(null);
           setResult({ scores, name: p.displayName, skipped });
+          // the server has already recorded what it read as verified scores (or says why not)
+          const v = p.verification as { state: string; reason?: string; count?: number } | undefined;
+          if (v?.state === "recorded") setOutcome({ ok: true, text: t("vRecorded", { n: (v.count ?? 0).toLocaleString() }) });
+          else if (v?.state === "skipped" && v.reason === "other_account") setOutcome({ ok: false, text: t("vOther") });
+          else if (v?.state === "skipped" && v.reason === "account_taken") setOutcome({ ok: false, text: t("vTaken") });
+          else if (v?.state === "failed") setOutcome({ ok: false, text: t("vFailed", { reason: v.reason ?? "?" }) });
+          void refreshVerified();
           return;
         }
       }
@@ -408,6 +458,7 @@ function TapTapImport() {
         )}
       </div>
       {status && <p className="mt-3 text-[13px] text-mist">{status}</p>}
+      {outcome && <p className={`mt-3 text-[13px] ${outcome.ok ? "text-ok" : "text-mist"}`}>{outcome.text}</p>}
       {qr && (
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <div className="w-44 rounded-[8px] border border-line bg-white p-2" dangerouslySetInnerHTML={{ __html: qr.svg }} />
@@ -437,7 +488,51 @@ function TapTapImport() {
           }}
         />
       )}
+      <VerifiedPanel />
     </Panel>
+  );
+}
+
+/** What the cloud save has confirmed so far, and which best-40 scores it doesn't cover. */
+function VerifiedPanel() {
+  const { index, analysis, verified, verifiedAt, refreshVerified, toast } = useApp();
+  const t = useT(T);
+  const [busy, setBusy] = useState(false);
+  const status = useMemo(() => (index && analysis ? verifiedStatus(index, analysis, verified) : null), [index, analysis, verified]);
+  if (!status) return null;
+
+  const reset = async () => {
+    if (!window.confirm(t("verifyResetConfirm"))) return;
+    setBusy(true);
+    const { error } = await supabase().rpc("reset_verification");
+    await refreshVerified();
+    setBusy(false);
+    toast(error ? error.message : t("verifyResetDone"), error ? "error" : "info");
+  };
+
+  const shown = status.uncovered.slice(0, 5);
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <h3 className="text-[14px] font-semibold">{t("verifyTitle")}</h3>
+      {status.count === 0 ? (
+        <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-mist">{t("verifyNone")}</p>
+      ) : (
+        <>
+          <p className="num mt-1 text-[13px]">{t("verifyLine", { r: status.rating.toFixed(3), n: status.count.toLocaleString(), date: verifiedAt ? relTime(verifiedAt) : "–" })}</p>
+          <p className={`mt-1 max-w-2xl text-[13px] leading-relaxed ${status.full ? "text-ok" : "text-mist"}`}>
+            {status.full || status.uncovered.length === 0
+              ? t("verifyFull")
+              : t("verifyGap", {
+                  n: status.uncovered.length,
+                  list: shown.map((r) => `${r.chart.title} ${r.chart.difficulty}`).join(", ") + (status.uncovered.length > shown.length ? t("verifyMore", { n: status.uncovered.length - shown.length }) : ""),
+                })}
+          </p>
+          <Button size="sm" variant="danger" className="mt-3" disabled={busy} onClick={() => void reset()}>
+            {t("verifyReset")}
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -8,6 +8,7 @@ import type { Chart, Lamp, RatingAnalysis, ScoreEntry, ScoreMap } from "@/lib/co
 import { loadCharts, type DataVersion } from "@/lib/data/charts";
 import { currentLocale, defineDict, translate } from "@/lib/i18n";
 import { selectAll, supabase } from "@/lib/supabase";
+import { loadVerified } from "@/lib/verified";
 
 const T = defineDict({
   ko: {
@@ -135,10 +136,15 @@ interface AppState {
   events: ScoreEvent[];
   /** Full history for these charts, newest first. */
   chartEvents: (chartIds: string[]) => Promise<ScoreEvent[]>;
+  /** Scores read from the game's cloud save for this account (server-written), and when they were last refreshed. */
+  verified: ScoreMap;
+  verifiedAt: string | null;
+  refreshVerified: () => Promise<void>;
 }
 
 const Ctx = createContext<AppState | null>(null);
 
+const NO_SCORES: ScoreMap = {};
 const LOCAL_SCORES = "orbit:scores:v1";
 const LOCAL_SNAPSHOTS = "orbit:snapshots:v1";
 const LOCAL_EVENTS = "orbit:events:v1";
@@ -197,6 +203,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [syncing, setSyncing] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [events, setEvents] = useState<ScoreEvent[]>([]);
+  const [verifiedState, setVerifiedState] = useState<{ user: string; scores: ScoreMap; at: string | null } | null>(null);
 
   const userId = session?.user.id ?? null;
   const pending = useRef<Pending>(new Map());
@@ -421,6 +428,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [authReady, userId, chartIds, flush, persistPending, toast]);
+
+  const refreshVerified = useCallback(async () => {
+    if (!userId) return;
+    const v = await loadVerified(userId);
+    setVerifiedState({ user: userId, ...v });
+  }, [userId]);
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    loadVerified(userId).then((v) => {
+      if (!cancelled) setVerifiedState({ user: userId, ...v });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+  const mineVerified = verifiedState && verifiedState.user === userId ? verifiedState : null;
 
   const blocked = useCallback(() => {
     if (!writesBlocked.current) return false;
@@ -665,6 +689,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     snapshots,
     events,
     chartEvents,
+    verified: mineVerified?.scores ?? NO_SCORES,
+    verifiedAt: mineVerified?.at ?? null,
+    refreshVerified,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

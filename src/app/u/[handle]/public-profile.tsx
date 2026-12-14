@@ -1,6 +1,6 @@
 "use client";
 
-import { RatingNumber, TierBadge } from "@/components/rating";
+import { RatingNumber, TierBadge, VerifiedMark } from "@/components/rating";
 import { tierStyle } from "@/lib/tiers";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -13,6 +13,7 @@ import type { Lamp, ScoreMap } from "@/lib/core/types";
 import { fmtPercent } from "@/lib/format";
 import { selectAll, supabase } from "@/lib/supabase";
 import { defineDict, useT } from "@/lib/i18n";
+import { loadVerified } from "@/lib/verified";
 import { CompareView } from "./compare-view";
 
 const T = defineDict({
@@ -65,6 +66,7 @@ export function PublicProfile() {
   const [profile, setProfile] = useState<PublicProfile | null | undefined>(undefined);
   const [scores, setScores] = useState<ScoreMap | null>(null);
   const [view, setView] = useState<"best" | "compare">("best");
+  const [verified, setVerified] = useState<ScoreMap | null>(null);
   const t = useT(T);
 
   useEffect(() => {
@@ -82,11 +84,14 @@ export function PublicProfile() {
       const m: ScoreMap = {};
       for (const r of rows) m[r.chart_id] = { score: r.score, lamp: r.lamp };
       setScores(m);
+      setVerified((await loadVerified(data.user_id)).scores);
     })();
   }, [handle]);
 
   const analysis = useMemo(() => (index && scores ? analyze(index, scores) : null), [index, scores]);
   const completion = useMemo(() => (index && scores ? analyzeCompletion(index, scores) : null), [index, scores]);
+  // rating from cloud-save scores alone; null when this traveler has none
+  const verifiedRating = useMemo(() => (index && verified && Object.keys(verified).length ? analyze(index, verified).rating : null), [index, verified]);
 
   if (profile === null)
     return <Empty title={t("notFoundTitle")}>{t("notFoundBody")}</Empty>;
@@ -104,6 +109,7 @@ export function PublicProfile() {
             <div className="text-[14px] text-mist">
               {profile.display_name || profile.handle} · @{profile.handle}
               {!profile.is_public && ` · ${t("private")}`}
+              {analysis.played > 0 && <VerifiedMark rating={analysis.rating} verified={verifiedRating} className="ml-2 align-middle" />}
             </div>
             <div className="mt-1 flex items-end gap-3">
               {analysis.played ? (

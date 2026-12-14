@@ -2,6 +2,10 @@
 // The browser only ever receives QR data and parsed score records; TapTap tokens and the
 // LeanCloud session token live for one request inside this function and are never stored or logged.
 //
+// Verification: when the caller is signed in, the scores read from the cloud save are also written to
+// public.verified_scores with the service role (clients cannot write that table), together with a hash
+// of the game account id so one save verifies one Orbit account. A failure there never fails the import.
+//
 // Secrets (supabase secrets set …):
 //   TAPTAP_CLIENT_ID_GLOBAL, TAPTAP_CLIENT_ID_CN, ROTAENO_LC_KEY_GLOBAL, ROTAENO_LC_KEY_CN
 import { crypto } from "jsr:@std/crypto@1";
@@ -160,7 +164,54 @@ async function poll(region: Region, deviceCode: string, deviceId: string) {
       records.push({ songId, difficulty: d, score: Math.min(score, 1_010_000), lamp: lampOf(rec?.Flag, score) });
     }
   }
-  return { status: "done" as const, displayName: String(body.profile?.DisplayName ?? ""), records };
+  return { status: "done" as const, displayName: String(body.profile?.DisplayName ?? ""), records, account: String(user.objectId) };
+}
+
+type Verification = { state: "recorded"; count: number } | { state: "skipped"; reason: "signed_out" | "other_account" | "account_taken" } | { state: "failed"; reason: string };
+
+/** Service key for server-side writes: the legacy service_role JWT, or the first of the new secret keys. */
+function serviceKey(): string | null {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy) return legacy;
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, string>;
+    return keys.default ?? Object.values(keys)[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Record what the cloud save showed as this caller's verified scores. Never throws. */
+async function verify(req: Request, region: Region, account: string, records: { songId: string; difficulty: string; score: number; lamp: string }[]): Promise<Verification> {
+  try {
+    const base = Deno.env.get("SUPABASE_URL");
+    const key = serviceKey();
+    if (!base || !key) return { state: "failed", reason: "not_configured" };
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    // only a signed-in user's token resolves to a user; the anon/publishable key does not
+    const who = await fetch(`${base}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${jwt}` } });
+    const userId = who.ok ? ((await who.json()) as { id?: string }).id : undefined;
+    if (!userId) return { state: "skipped", reason: "signed_out" };
+
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`rotaeno:${region}:${account}`));
+    const res = await fetch(`${base}/rest/v1/rpc/record_verified_scores`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        p_user: userId,
+        p_account: encodeHex(new Uint8Array(digest)),
+        p_region: region,
+        p_records: records.map((r) => ({ chart_id: `${r.songId}:${r.difficulty}`, score: r.score, lamp: r.lamp })),
+      }),
+    });
+    if (!res.ok) return { state: "failed", reason: `rpc_${res.status}` };
+    const out = (await res.json()) as { ok: boolean; reason?: string; count?: number };
+    if (out.ok) return { state: "recorded", count: out.count ?? 0 };
+    if (out.reason === "other_account" || out.reason === "account_taken") return { state: "skipped", reason: out.reason };
+    return { state: "failed", reason: out.reason ?? "unknown" };
+  } catch (e) {
+    return { state: "failed", reason: (e as Error).message.slice(0, 80) };
+  }
 }
 
 Deno.serve(async (req) => {
@@ -172,7 +223,11 @@ Deno.serve(async (req) => {
     if (action === "start") return json(await start(r));
     if (action === "poll") {
       if (typeof deviceCode !== "string" || typeof deviceId !== "string") return json({ error: "deviceCode, deviceId 필요" }, 400);
-      return json(await poll(r, deviceCode, deviceId));
+      const p = await poll(r, deviceCode, deviceId);
+      if (p.status !== "done") return json(p);
+      // the game account id stays on the server
+      const { account, ...out } = p;
+      return json({ ...out, verification: await verify(req, r, account, p.records) });
     }
     return json({ error: "알 수 없는 요청" }, 400);
   } catch (e) {
